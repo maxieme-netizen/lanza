@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMULADOR VACA MUERTA: DISPARO SECUENCIAL DE LANZAS DE 30 CM CON NITRÓGENO (N2)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter y JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        scada: {
+                            bg: '#EEF2F6',
+                            panel: '#FFFFFF',
+                            header: '#0F172A',
+                            border: '#CBD5E1',
+                            amber: '#D97706',
+                            emerald: '#059669',
+                            cyan: '#0284C7',
+                            red: '#DC2626'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #EEF2F6;
+            color: #0F172A;
+            overflow-x: hidden;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 13px;
+            border-radius: 2px;
+            background: #0F172A;
+            cursor: pointer;
+            margin-top: -5px;
+            border: 2px solid #0284C7;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #E2E8F0;
+            border-radius: 2px;
+            border: 1px solid #CBD5E1;
+        }
+        .led-green { box-shadow: 0 0 8px #10B981, inset 0 0 3px #A7F3D0; }
+        .led-amber { box-shadow: 0 0 8px #F59E0B, inset 0 0 3px #FEF3C7; }
+        .led-red   { box-shadow: 0 0 9px #EF4444, inset 0 0 3px #FECACA; }
+        .led-cyan  { box-shadow: 0 0 8px #06B6D4, inset 0 0 3px #CFFAFE; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sky-600 selection:text-white">
+
+    <!-- CABECERA INDUSTRIAL SCADA -->
+    <header class="bg-scada-header text-white border-b-2 border-sky-500 px-4 py-2.5 shadow-md sticky top-0 z-30">
+        <div class="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Título Principal -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded bg-sky-500/15 border border-sky-400/60 flex items-center justify-center text-sky-400 shrink-0">
+                    <i class="fa-solid fa-crosshairs text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="text-xs sm:text-sm md:text-base font-extrabold tracking-tight uppercase">
+                            SIMULADOR VACA MUERTA: DISPARO SECUENCIAL DE LANZAS DE 30 CM CON NITRÓGENO (N2)
+                        </h1>
+                        <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded">
+                            3 ETAPAS • CRUZ 4 DIRECCIONES
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 font-mono">
+                        Perno Valvular Bicono con Sellos Dinámicos • Lanzas Rígidas Carburo de Tungsteno 30 cm • Pseudocavidad Ø ~80 cm
+                    </p>
+                </div>
+            </div>
+
+            <!-- Controles de Audio, Pestañas y Autoría -->
+            <div class="flex flex-wrap items-center gap-3 ml-auto">
+                <!-- Alarma Sonora SCADA Opcional -->
+                <button id="btn-audio-toggle" onclick="toggleAudioAlarm()" title="Activar/Silenciar Alarma Sonora SCADA"
+                    class="px-2.5 py-1.5 rounded text-xs font-mono font-bold border border-slate-600 bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <i id="icon-audio" class="fa-solid fa-volume-xmark text-slate-400"></i>
+                    <span id="label-audio">ALARMA: OFF</span>
+                </button>
+
+                <!-- Pestañas -->
+                <div class="flex items-center bg-slate-900 p-1 rounded border border-slate-700">
+                    <button id="tab-sim" onclick="switchTab('sim')" class="px-3 py-1 rounded text-xs font-bold transition bg-sky-500 text-slate-950 shadow">
+                        <i class="fa-solid fa-gauge-high mr-1.5"></i>CONSOLA SCADA EN VIVO
+                    </button>
+                    <button id="tab-py" onclick="switchTab('py')" class="px-3 py-1 rounded text-xs font-bold transition text-slate-300 hover:text-white">
+                        <i class="fa-brands fa-python mr-1.5 text-amber-400"></i>MOTOR PYTHON (.PY)
+                    </button>
+                </div>
+
+                <!-- Autoría arriba a la derecha -->
+                <div class="text-right border-l border-slate-700 pl-3">
+                    <div class="text-[11px] sm:text-xs font-extrabold text-white">Maximiliano E. Maidana</div>
+                    <div class="text-[10px] font-mono text-sky-400 font-semibold">Centre Soluciones en Energía</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ======================================================================== -->
+    <!-- PESTAÑA 1: SIMULACIÓN SCADA EN VIVO                                      -->
+    <!-- ======================================================================== -->
+    <main id="view-scada" class="flex-1 max-w-[1720px] w-full mx-auto p-3 sm:p-4 flex flex-col gap-3">
+
+        <!-- BARRA SUPERIOR DE SECUENCIA DE PULSOS N2 -->
+        <div class="bg-scada-panel border border-scada-border rounded-lg px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span id="led-system" class="w-3.5 h-3.5 rounded-full bg-emerald-500 led-green shrink-0"></span>
+                <div>
+                    <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500 block">
+                        Estado Secuencial de Aislamiento Bicono y Cámara de Nitrógeno (N2)
+                    </span>
+                    <span id="system-status-text" class="text-xs sm:text-sm font-mono font-extrabold text-slate-900">
+                        LISTO EN BOCA DE LINER — SELECCIONE SECUENCIA AUTOMÁTICA O PULSO N2 INDIVIDUAL
+                    </span>
+                </div>
+            </div>
+
+            <!-- Indicadores de Etapas 1, 2, 3 y Producción -->
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                <span id="step-badge-1" class="px-2.5 py-1 rounded border border-slate-300 bg-slate-100 text-slate-500 font-bold">
+                    ETAPA 1 (PULSO N2 #1)
+                </span>
+                <i class="fa-solid fa-chevron-right text-slate-400"></i>
+                <span id="step-badge-2" class="px-2.5 py-1 rounded border border-slate-300 bg-slate-100 text-slate-500 font-bold">
+                    ETAPA 2 (PULSO N2 #2)
+                </span>
+                <i class="fa-solid fa-chevron-right text-slate-400"></i>
+                <span id="step-badge-3" class="px-2.5 py-1 rounded border border-slate-300 bg-slate-100 text-slate-500 font-bold">
+                    ETAPA 3 (PULSO N2 #3)
+                </span>
+                <i class="fa-solid fa-chevron-right text-slate-400"></i>
+                <span id="step-badge-prod" class="px-2.5 py-1 rounded border border-slate-300 bg-slate-100 text-slate-500 font-bold">
+                    PRODUCCIÓN HIDROCARBUROS
+                </span>
+            </div>
+        </div>
+
+        <!-- GRID PRINCIPAL SCADA -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-3.5 flex-1">
+
+            <!-- COLUMNA IZQUIERDA (8 cols): VISTA LONGITUDINAL 3 ETAPAS + ZOOM RADIAL EN CRUZ -->
+            <section class="xl:col-span-8 flex flex-col gap-3.5">
+
+                <!-- 1) VISTA LONGITUDINAL ANIMADA DE LAS 3 ETAPAS Y FLUJO DE NITRÓGENO -->
+                <div class="bg-scada-panel border border-scada-border rounded-lg shadow-sm overflow-hidden flex flex-col">
+                    <div class="bg-slate-50 border-b border-scada-border px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-arrows-left-right-to-line text-sky-600 text-xs"></i>
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                1. Corte Longitudinal: Perno Valvular Bicono, Sellos Dinámicos y 3 Estaciones de Lanzas (30 cm)
+                            </h2>
+                        </div>
+                        <div class="flex items-center gap-2 font-mono text-[11px]">
+                            <span class="px-2 py-0.5 bg-white border border-slate-300 rounded text-slate-700">
+                                Posición Perno: <strong id="badge-bolt-x" class="text-sky-700">0.0 m</strong>
+                            </span>
+                            <span class="px-2 py-0.5 bg-white border border-slate-300 rounded text-slate-700">
+                                Gas N2: <strong id="badge-n2-state" class="text-slate-800">EN ESPERA</strong>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-[270px] sm:h-[295px] bg-slate-900">
+                        <canvas id="canvasLongitudinal" class="w-full h-full block"></canvas>
+
+                        <!-- Leyenda Técnica -->
+                        <div class="absolute bottom-2 left-2.5 bg-slate-950/90 border border-slate-700 rounded px-2.5 py-1 flex flex-wrap items-center gap-3 text-[10px] font-mono text-slate-200 pointer-events-none">
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-400 inline-block"></span>Gas N2 Alta Presión</span>
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-amber-500 inline-block"></span>Perno Bicono + Sellos</span>
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-emerald-400 inline-block"></span>Lanzas 30 cm Trabadas</span>
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-stone-500 inline-block"></span>Anillo Cemento</span>
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-red-500 inline-block"></span>Fractura Vaca Muerta</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2) VISTA INFERIOR: ZOOM RADIAL EN CRUZ (0°, 90°, 180°, 270°) + DIAGNÓSTICO DE PANDEO -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 flex-1">
+
+                    <!-- ZOOM RADIAL EN CRUZ (7 cols) -->
+                    <div class="lg:col-span-7 bg-scada-panel border border-scada-border rounded-lg shadow-sm overflow-hidden flex flex-col">
+                        <div class="bg-slate-50 border-b border-scada-border px-3.5 py-2 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-compass text-sky-600 text-xs"></i>
+                                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                    2. Zoom Corte Transversal en Cruz (0°, 90°, 180°, 270°)
+                                </h2>
+                            </div>
+                            <span id="cross-stage-label" class="text-[11px] font-mono font-bold text-sky-700">
+                                Etapa #1 (Inspección)
+                            </span>
+                        </div>
+
+                        <div class="relative flex-1 min-h-[265px] bg-slate-900">
+                            <canvas id="canvasCrossRadial" class="w-full h-full block"></canvas>
+                            <div class="absolute top-2 right-2 bg-slate-950/90 border border-slate-700 rounded px-2.5 py-1 text-[10px] font-mono text-slate-200">
+                                Ø PSEUDOCAVIDAD: <span id="cross-diam-badge" class="font-bold text-emerald-400">17.8 cm (AL RAS)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VERIFICACIÓN DE PANDEO DE EULER Y DINÁMICA DE IMPACTO (5 cols) -->
+                    <div class="lg:col-span-5 bg-scada-panel border border-scada-border rounded-lg shadow-sm p-3.5 flex flex-col justify-between">
+                        <div>
+                            <div class="border-b border-slate-200 pb-2 mb-2.5 flex items-center justify-between">
+                                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                    <i class="fa-solid fa-shield-halved text-emerald-600 mr-1.5"></i>Integridad Estructural Lanza 30 cm
+                                </h2>
+                                <span id="buckling-status-pill" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800">
+                                    SIN PANDEO OK
+                                </span>
+                            </div>
+
+                            <p class="text-[11px] text-slate-600 leading-relaxed mb-3">
+                                Al reducir las lanzas a <strong>30 cm</strong> (Ø 22 mm, acero AISI 4340 templado con punta de carburo de tungsteno), la carga crítica de pandeo de Euler ($P_{cr}$) supera en más de <strong>10x</strong> la fuerza de impacto neumático del pulso de nitrógeno.
+                            </p>
+
+                            <!-- Barras comparativas Euler vs Impacto -->
+                            <div class="space-y-2.5 bg-slate-50 border border-slate-200 rounded p-2.5">
+                                <div>
+                                    <div class="flex justify-between text-[11px] font-mono mb-1">
+                                        <span class="text-slate-600 font-semibold">Carga Crítica Euler (P_cr):</span>
+                                        <span id="euler-crit-val" class="font-bold text-emerald-700">684.5 kN</span>
+                                    </div>
+                                    <div class="w-full h-2.5 bg-slate-200 rounded overflow-hidden">
+                                        <div class="h-full bg-emerald-500 w-full"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-[11px] font-mono mb-1">
+                                        <span class="text-slate-600 font-semibold">Fuerza Impacto Pulso N2:</span>
+                                        <span id="euler-imp-val" class="font-bold text-sky-700">36.8 kN</span>
+                                    </div>
+                                    <div class="w-full h-2.5 bg-slate-200 rounded overflow-hidden">
+                                        <div id="euler-imp-bar" class="h-full bg-sky-500 transition-all duration-150" style="width: 12%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Resumen de Penetración Multicapa -->
+                        <div class="mt-3 pt-2.5 border-t border-slate-200 grid grid-cols-3 gap-1.5 text-center font-mono">
+                            <div class="bg-slate-100 rounded p-1.5 border border-slate-200">
+                                <span class="text-[9px] text-slate-500 block">CASING + CEM.</span>
+                                <span class="text-xs font-bold text-slate-800">5.0 cm</span>
+                            </div>
+                            <div class="bg-amber-50 rounded p-1.5 border border-amber-200">
+                                <span class="text-[9px] text-amber-700 block">ROCA INTACTA</span>
+                                <span id="layer-rock-cm" class="text-xs font-bold text-amber-900">0.0 cm</span>
+                            </div>
+                            <div class="bg-emerald-50 rounded p-1.5 border border-emerald-200">
+                                <span class="text-[9px] text-emerald-700 block">TRINQUETE</span>
+                                <span id="layer-lock-count" class="text-xs font-bold text-emerald-900">0 / 3 Etapas</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- COLUMNA DERECHA (4 cols): CONTROLES SECUENCIALES N2, TELEMETRÍA Y PARÁMETROS -->
+            <aside class="xl:col-span-4 flex flex-col gap-3.5">
+
+                <!-- 3) CONTROLES INTERACTIVOS DE PULSOS DE NITRÓGENO -->
+                <div class="bg-scada-panel border border-scada-border rounded-lg shadow-sm p-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                            <i class="fa-solid fa-bolt text-sky-600 mr-1.5"></i>3. Control de Pulsos de Nitrógeno (N2)
+                        </h2>
+                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-800">
+                            3 ESTACIONES
+                        </span>
+                    </div>
+
+                    <!-- Botón Secuencia Automática Completa -->
+                    <button id="btn-auto-seq" onclick="startFullAutoSequence()"
+                        class="w-full mb-2.5 px-3 py-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold tracking-wide shadow transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-play"></i>
+                        <span>SECUENCIA AUTOMÁTICA COMPLETA (E1 → E2 → E3 → PROD.)</span>
+                    </button>
+
+                    <!-- Botones Individuales Pulso N2 Etapa 1, 2 y 3 -->
+                    <div class="grid grid-cols-3 gap-2 mb-2">
+                        <button id="btn-fire-1" onclick="triggerSingleStage(1)"
+                            class="px-2 py-2 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center">
+                            <span>PULSO N2 #1</span>
+                            <span class="text-[9px] font-mono opacity-90">ETAPA 1 (2.5m)</span>
+                        </button>
+                        <button id="btn-fire-2" onclick="triggerSingleStage(2)"
+                            class="px-2 py-2 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center">
+                            <span>PULSO N2 #2</span>
+                            <span class="text-[9px] font-mono opacity-90">ETAPA 2 (5.5m)</span>
+                        </button>
+                        <button id="btn-fire-3" onclick="triggerSingleStage(3)"
+                            class="px-2 py-2 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow-sm transition flex flex-col items-center justify-center">
+                            <span>PULSO N2 #3</span>
+                            <span class="text-[9px] font-mono opacity-90">ETAPA 3 (8.5m)</span>
+                        </button>
+                    </div>
+
+                    <!-- Botones Producción y Reinicio -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="retractToProduction()"
+                            class="px-2.5 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-oil-well"></i> RETIRAR / PRODUCIR
+                        </button>
+                        <button onclick="resetSimulation()"
+                            class="px-2.5 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left text-red-600"></i> REINICIAR POZO
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4) PANEL DE TELEMETRÍA EN VIVO -->
+                <div class="bg-scada-panel border border-scada-border rounded-lg shadow-sm p-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span id="led-telemetry" class="w-2.5 h-2.5 rounded-full bg-emerald-500 led-green"></span>
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                4. Telemetría Balística y de Yacimiento
+                            </h2>
+                        </div>
+                        <span id="tel-stage-tag" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-white">
+                            ETAPA: EN ESPERA
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <!-- Presión Cámara N2 -->
+                        <div class="bg-slate-50 border border-slate-300 rounded p-2">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Presión Cámara N2</span>
+                            <div class="font-mono font-extrabold text-base sm:text-lg text-sky-700">
+                                <span id="tel-n2-psi">0</span> <span class="text-xs font-normal text-slate-500">psi</span>
+                            </div>
+                        </div>
+
+                        <!-- Velocidad de Impacto de Lanza -->
+                        <div class="bg-slate-50 border border-slate-300 rounded p-2">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Vel. Impacto Lanza</span>
+                            <div class="font-mono font-extrabold text-base sm:text-lg text-amber-700">
+                                <span id="tel-velocity">0.0</span> <span class="text-xs font-normal text-slate-500">m/s</span>
+                            </div>
+                        </div>
+
+                        <!-- Carga Crítica Euler vs Impacto -->
+                        <div class="bg-slate-50 border border-slate-300 rounded p-2">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Euler P_cr / Impacto</span>
+                            <div class="font-mono font-extrabold text-xs sm:text-sm text-emerald-700 mt-0.5">
+                                <span id="tel-euler-ratio">684.5 / 0.0 kN</span>
+                            </div>
+                        </div>
+
+                        <!-- Penetración en Roca Vaca Muerta -->
+                        <div class="bg-slate-50 border border-slate-300 rounded p-2">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Penetración en Roca</span>
+                            <div class="font-mono font-extrabold text-base sm:text-lg text-slate-900">
+                                <span id="tel-penetration">0.0</span> <span class="text-xs font-normal text-slate-500">cm</span>
+                            </div>
+                        </div>
+
+                        <!-- Diámetro de Pseudocavidad -->
+                        <div class="bg-slate-50 border border-slate-300 rounded p-2">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 block">Ø Pseudocavidad</span>
+                            <div class="font-mono font-extrabold text-base sm:text-lg text-emerald-700">
+                                <span id="tel-cavity-diam">17.8</span> <span class="text-xs font-normal text-slate-500">cm</span>
+                            </div>
+                        </div>
+
+                        <!-- Caudal Estimado Total -->
+                        <div class="bg-slate-900 border border-slate-700 rounded p-2 text-white">
+                            <span class="text-[10px] font-bold uppercase text-emerald-400 block">Caudal Estimado</span>
+                            <div class="font-mono font-extrabold text-base sm:text-lg text-emerald-400">
+                                <span id="tel-flow">0</span> <span class="text-xs font-normal text-slate-300">bbl/d</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTROLES DESLIZANTES DE PARÁMETROS OPERATIVOS -->
+                <div class="bg-scada-panel border border-scada-border rounded-lg shadow-sm p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                    <div class="border-b border-slate-200 pb-1.5 flex items-center justify-between">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                            <i class="fa-solid fa-sliders text-slate-700 mr-1.5"></i>Parámetros de Disparo N2 y Roca
+                        </h2>
+                        <span class="text-[10px] font-mono text-slate-500">EN TIEMPO REAL</span>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <!-- 1. Presión de Nitrógeno (3,000 - 12,000 psi) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-0.5">
+                                <label for="slider-n2" class="font-semibold text-slate-700">Presión de Nitrógeno (N2)</label>
+                                <span id="val-n2" class="font-mono font-bold text-sky-700">7,500 psi</span>
+                            </div>
+                            <input type="range" id="slider-n2" min="3000" max="12000" step="250" value="7500" class="w-full">
+                        </div>
+
+                        <!-- 2. Resistencia de Roca Vaca Muerta UCS (18,000 - 34,000 psi) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-0.5">
+                                <label for="slider-ucs" class="font-semibold text-slate-700">Resistencia Roca Vaca Muerta (UCS)</label>
+                                <span id="val-ucs" class="font-mono font-bold text-slate-900">24,000 psi</span>
+                            </div>
+                            <input type="range" id="slider-ucs" min="18000" max="34000" step="500" value="24000" class="w-full">
+                        </div>
+
+                        <!-- 3. Ángulo de Bolsillo / Deflexión (25° - 45°) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-0.5">
+                                <label for="slider-pocket" class="font-semibold text-slate-700">Ángulo Bolsillo / Rampa Deflectora</label>
+                                <span id="val-pocket" class="font-mono font-bold text-amber-700">35°</span>
+                            </div>
+                            <input type="range" id="slider-pocket" min="25" max="45" step="1" value="35" class="w-full">
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- ======================================================================== -->
+    <!-- PESTAÑA 2: CÓDIGO FUENTE MOTOR PYTHON (.PY)                              -->
+    <!-- ======================================================================== -->
+    <section id="view-python" class="hidden flex-1 max-w-[1720px] w-full mx-auto p-3 sm:p-4">
+        <div class="bg-scada-panel border border-scada-border rounded-lg shadow-sm overflow-hidden flex flex-col">
+            <div class="bg-slate-900 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-brands fa-python text-amber-400 text-xl"></i>
+                    <div>
+                        <h2 class="text-sm font-bold font-mono">disparo_n2_lanzas30cm_vaca_muerta.py — Motor Físico-Matemático</h2>
+                        <p class="text-[11px] text-slate-400">Autor: Maximiliano E. Maidana — Centre Soluciones en Energía</p>
+                    </div>
+                </div>
+                <button onclick="copyPythonSource()" class="px-3 py-1.5 rounded bg-sky-500 hover:bg-sky-600 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow">
+                    <i class="fa-regular fa-copy"></i> Copiar Código Python (.py)
+                </button>
+            </div>
+
+            <!-- Telemetría Python Sincronizada en Tiempo Real -->
+            <div class="bg-slate-950 text-emerald-400 font-mono text-xs p-3.5 border-b border-slate-800">
+                <div class="text-[10px] text-slate-400 uppercase mb-1">>>> Ejecución Sincronizada del Modelo en Tiempo Real:</div>
+                <pre id="python-live-stdout" class="overflow-x-auto leading-relaxed"></pre>
+            </div>
+
+            <!-- Código Fuente Completo -->
+            <div class="p-4 bg-slate-900 text-slate-200 overflow-auto max-h-[580px]">
+                <pre id="python-source-code" class="font-mono text-xs leading-relaxed"><code># -*- coding: utf-8 -*-
+"""
+disparo_n2_lanzas30cm_vaca_muerta.py
+Motor Físico-Matemático de Disparo Secuencial de Lanzas Rígidas de 30 cm
+con Gas Nitrógeno (N2) a Alta Presión y Perno Valvular Bicono con Sellos Dinámicos
+en Formación Vaca Muerta.
+
+Autor: Maximiliano E. Maidana — Centre Soluciones en Energía
+"""
+
+from dataclasses import dataclass, field
+from typing import List, Dict
+import math
+
+
+@dataclass
+class LanzaRigida30cm:
+    """
+    Modela una lanza rígida de 30 cm (300 mm) de acero aleado AISI 4340 templado
+    con ojiva de carburo de tungsteno y trinquete de bloqueo unidireccional.
+    """
+    longitud_m: float = 0.30
+    diametro_exterior_m: float = 0.022       # 22 mm
+    modulo_young_pa: float = 205e9           # Acero AISI 4340 (205 GPa)
+    masa_kg: float = 0.89                    # Masa total lanza + pistón impulsor
+    angulo_bolsillo_deg: float = 35.0
+    factor_empotramiento_k: float = 0.7      # Empotrada en guía y guiada en boca
+
+    def carga_critica_pandeo_euler_kn(self) -> float:
+        """
+        Calcula la carga crítica de pandeo de Euler:
+            P_cr = (pi^2 * E * I) / (K * L)^2
+        Al reducir L a 0.30 m, P_cr es 100 veces mayor que en lanzas de 3.0 m.
+        """
+        momento_inercia_m4 = (math.pi * (self.diametro_exterior_m ** 4)) / 64.0
+        longitud_efectiva = self.factor_empotramiento_k * self.longitud_m
+        p_cr_n = ((math.pi ** 2) * self.modulo_young_pa * momento_inercia_m4) / (longitud_efectiva ** 2)
+        return p_cr_n / 1000.0
+
+    def simular_disparo_neumatico(
+        self,
+        presion_n2_psi: float,
+        ucs_roca_psi: float,
+        diametro_piston_mm: float = 34.0,
+    ) -> Dict[str, float]:
+        """
+        Evalúa la balística interna por expansión adiabática de nitrógeno (N2),
+        la pérdida por fricción en la rampa deflectora y la penetración en
+        casing + cemento + lutita de Vaca Muerta.
+        """
+        presion_pa = presion_n2_psi * 6894.76
+        area_piston_m2 = math.pi * ((diametro_piston_mm / 2000.0) ** 2)
+
+        # Eficiencia de transferencia según ángulo del bolsillo deflector
+        mu_rampa = 0.12
+        theta_rad = math.radians(self.angulo_bolsillo_deg)
+        eficiencia_rampa = max(0.65, math.cos(theta_rad) - mu_rampa * math.sin(theta_rad))
+
+        # Fuerza de impulso sobre cada lanza (en Newtons y kN)
+        fuerza_impulso_n = presion_pa * area_piston_m2 * eficiencia_rampa
+        fuerza_impulso_kn = fuerza_impulso_n / 1000.0
+
+        # Trabajo de expansión del pulso N2 en cámara de 0.30 m -> Energía cinética
+        energia_cin_j = 0.62 * fuerza_impulso_n * self.longitud_m
+        velocidad_impacto_ms = math.sqrt((2.0 * energia_cin_j) / self.masa_kg)
+
+        # Penetración: 5.0 cm de acero/cemento + penetración neta en roca Vaca Muerta
+        resistencia_roca_pa = ucs_roca_psi * 6894.76
+        area_ojiva_m2 = math.pi * ((0.014 / 2.0) ** 2)
+        fuerza_resistiva_roca_n = resistencia_roca_pa * area_ojiva_m2 * 0.42
+
+        penetracion_m = min(
+            self.longitud_m,
+            (energia_cin_j / max(1.0, fuerza_resistiva_roca_n)) * 2.35
+        )
+        penetracion_cm = penetracion_m * 100.0
+        penetracion_roca_cm = max(0.0, penetracion_cm - 5.0)
+
+        # Diámetro de pseudocavidad en cruz (Liner 17.8 cm + 2 * penetración radial)
+        diametro_pseudocavidad_cm = 17.8 + 2.0 * penetracion_cm
+
+        p_cr_kn = self.carga_critica_pandeo_euler_kn()
+        factor_seguridad_pandeo = p_cr_kn / max(0.1, fuerza_impulso_kn)
+
+        return {
+            "fuerza_impulso_kn": round(fuerza_impulso_kn, 2),
+            "carga_critica_euler_kn": round(p_cr_kn, 2),
+            "factor_seguridad_pandeo": round(factor_seguridad_pandeo, 1),
+            "velocidad_impacto_ms": round(velocidad_impacto_ms, 2),
+            "penetracion_total_cm": round(penetracion_cm, 1),
+            "penetracion_roca_cm": round(penetracion_roca_cm, 1),
+            "diametro_pseudocavidad_cm": round(diametro_pseudocavidad_cm, 1),
+        }
+
+
+@dataclass
+class EstacionCruz4Lanzas:
+    """
+    Representa una estación de completación con 4 lanzas de 30 cm dispuestas
+    ortogonalmente (0°, 90°, 180°, 270°) y trabadas mecánicamente por trinquete.
+    """
+    numero_etapa: int
+    posicion_axial_m: float
+    despliegue: float = 0.0
+    trabada_trinquete: bool = False
+    diametro_pseudocavidad_cm: float = 17.8
+    penetracion_roca_cm: float = 0.0
+
+
+@dataclass
+class SistemaCompletacionN2VacaMuerta:
+    """
+    Controlador secuencial del perno valvular bicono con sellos dinámicos que
+    aísla sucesivamente las Etapas 1, 2 y 3 para disparar pulsos de nitrógeno (N2).
+    """
+    lanza: LanzaRigida30cm = field(default_factory=LanzaRigida30cm)
+    estaciones: List[EstacionCruz4Lanzas] = field(default_factory=lambda: [
+        EstacionCruz4Lanzas(numero_etapa=1, posicion_axial_m=2.5),
+        EstacionCruz4Lanzas(numero_etapa=2, posicion_axial_m=5.5),
+        EstacionCruz4Lanzas(numero_etapa=3, posicion_axial_m=8.5),
+    ])
+
+    def ejecutar_pulso_etapa(
+        self,
+        etapa: int,
+        presion_n2_psi: float = 7500.0,
+        ucs_roca_psi: float = 24000.0,
+    ) -> Dict[str, object]:
+        est = self.estaciones[etapa - 1]
+        res = self.lanza.simular_disparo_neumatico(presion_n2_psi, ucs_roca_psi)
+
+        if res["penetracion_total_cm"] >= 18.0:
+            est.despliegue = res["penetracion_total_cm"] / 30.0
+            est.trabada_trinquete = True
+            est.diametro_pseudocavidad_cm = res["diametro_pseudocavidad_cm"]
+            est.penetracion_roca_cm = res["penetracion_roca_cm"]
+
+        etapas_activas = sum(1 for e in self.estaciones if e.trabada_trinquete)
+        caudal_estimado_bpd = sum(
+            (e.diametro_pseudocavidad_cm / 77.8) * 420.0
+            for e in self.estaciones if e.trabada_trinquete
+        )
+
+        return {
+            "etapa_disparada": etapa,
+            "posicion_perno_bicono_m": est.posicion_axial_m,
+            "presion_camara_n2_psi": presion_n2_psi,
+            "etapas_trabadas": etapas_activas,
+            "caudal_estimado_bpd": round(caudal_estimado_bpd, 1),
+            **res,
+        }
+
+
+if __name__ == "__main__":
+    sistema = SistemaCompletacionN2VacaMuerta()
+    for n in (1, 2, 3):
+        print(sistema.ejecutar_pulso_etapa(etapa=n, presion_n2_psi=7500.0))
+</code></pre>
+            </div>
+        </div>
+    </section>
+
+    <!-- PIE DE AUTORÍA -->
+    <footer class="bg-white border-t border-scada-border px-4 py-2 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+        <span class="font-mono">SCADA COMPLETACIÓN NEUMÁTICA N2 • LANZAS RÍGIDAS 30 CM EN CRUZ (VACA MUERTA)</span>
+        <span class="font-bold text-slate-800">Maximiliano E. Maidana — Centre Soluciones en Energía</span>
+    </footer>
+
+    <!-- NOTIFICACIÓN TOAST -->
+    <div id="toast" class="fixed bottom-10 right-4 bg-slate-900 text-white border border-sky-400 px-4 py-2 rounded shadow-xl text-xs font-bold opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        <i class="fa-solid fa-check text-emerald-400 mr-1.5"></i>Código Python (.py) copiado al portapapeles
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * SIMULADOR SCADA: DISPARO SECUENCIAL DE LANZAS DE 30 CM CON NITRÓGENO (N2)
+         * Autor: Maximiliano E. Maidana — Centre Soluciones en Energía
+         * ============================================================================
+         */
+
+        const state = {
+            // Posición longitudinal del centro del perno valvular bicono (0.0 m a 10.5 m)
+            boltX: 0.0,
+            targetBoltX: 0.0,
+            // Modos operativos:
+            // 'idle' | 'moving_to_stage' | 'pressurizing_n2' | 'firing_lances' | 'retracting_prod' | 'producing'
+            mode: 'idle',
+            autoSequence: false,
+            currentStageIdx: 0,      // 0 (ninguna), 1, 2, 3
+            inspectedStageIdx: 1,    // Etapa mostrada en el Zoom Radial en Cruz (1, 2 o 3)
+            pulseTimer: 0.0,
+
+            // Parámetros ajustables
+            n2PressurePsi: 7500,     // 3,000 - 12,000 psi
+            rockUcsPsi: 24000,       // 18,000 - 34,000 psi
+            pocketAngleDeg: 35,      // 25° - 45°
+
+            // Variables dinámicas de cámara N2 y balística
+            chamberPsi: 0,
+            currentVelocityMs: 0,
+            currentImpactKn: 0,
+
+            // Alarma sonora SCADA opcional
+            audioEnabled: false,
+            audioCtx: null,
+
+            // 3 Etapas / Estaciones secuenciales a lo largo del liner
+            stages: [
+                { id: 1, posM: 2.5, deploy: 0.0, locked: false, fractureProgress: 0.0, cavityDiamCm: 17.8, rockPenCm: 0.0, totalPenCm: 0.0 },
+                { id: 2, posM: 5.5, deploy: 0.0, locked: false, fractureProgress: 0.0, cavityDiamCm: 17.8, rockPenCm: 0.0, totalPenCm: 0.0 },
+                { id: 3, posM: 8.5, deploy: 0.0, locked: false, fractureProgress: 0.0, cavityDiamCm: 17.8, rockPenCm: 0.0, totalPenCm: 0.0 }
+            ],
+
+            // Partículas visuales de gas N2 a alta presión y flujo de hidrocarburos
+            n2Particles: [],
+            hcParticles: []
+        };
+
+        // Canvas Contexts
+        const cLong = document.getElementById('canvasLongitudinal');
+        const ctxLong = cLong.getContext('2d');
+        const cCross = document.getElementById('canvasCrossRadial');
+        const ctxCross = cCross.getContext('2d');
+
+        let shalePatternLong = null;
+        let shalePatternCross = null;
+
+        // ============================================================================
+        // WEB AUDIO API: ALARMA / PULSO SONORO SCADA OPCIONAL
+        // ============================================================================
+
+        function toggleAudioAlarm() {
+            state.audioEnabled = !state.audioEnabled;
+            const btn = document.getElementById('btn-audio-toggle');
+            const icon = document.getElementById('icon-audio');
+            const label = document.getElementById('label-audio');
+
+            if (state.audioEnabled) {
+                if (!state.audioCtx) {
+                    state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (state.audioCtx.state === 'suspended') {
+                    state.audioCtx.resume();
+                }
+                btn.className = "px-2.5 py-1.5 rounded text-xs font-mono font-bold border border-emerald-500 bg-emerald-950 text-emerald-300 transition flex items-center gap-1.5";
+                icon.className = "fa-solid fa-volume-high text-emerald-400";
+                label.textContent = "ALARMA: ON";
+                playSoundPulse(760, 0.08, 'sine');
+            } else {
+                btn.className = "px-2.5 py-1.5 rounded text-xs font-mono font-bold border border-slate-600 bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5";
+                icon.className = "fa-solid fa-volume-xmark text-slate-400";
+                label.textContent = "ALARMA: OFF";
+            }
+        }
+
+        function playSoundPulse(freq, durSec, type = 'triangle') {
+            if (!state.audioEnabled || !state.audioCtx) return;
+            const now = state.audioCtx.currentTime;
+            const osc = state.audioCtx.createOscillator();
+            const gain = state.audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+            osc.connect(gain);
+            gain.connect(state.audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + durSec);
+        }
+
+        // ============================================================================
+        // TEXTURAS GEOLÓGICAS Y REDIMENSIONAMIENTO ADAPTATIVO
+        // ============================================================================
+
+        function initTextures() {
+            const makeShale = (ctxTarget) => {
+                const c = document.createElement('canvas');
+                c.width = 96;
+                c.height = 96;
+                const cx = c.getContext('2d');
+                cx.fillStyle = '#1c1917';
+                cx.fillRect(0, 0, 96, 96);
+                for (let y = 0; y < 96; y += 3) {
+                    cx.fillStyle = y % 6 === 0 ? 'rgba(41,37,36,0.9)' : 'rgba(12,10,9,0.65)';
+                    cx.fillRect(0, y, 96, 1.6);
+                }
+                for (let k = 0; k < 45; k++) {
+                    cx.fillStyle = k % 4 === 0 ? 'rgba(14,165,233,0.12)' : 'rgba(120,113,108,0.22)';
+                    cx.fillRect(Math.random() * 96, Math.random() * 96, 3, 1.2);
+                }
+                return ctxTarget.createPattern(c, 'repeat');
+            };
+            shalePatternLong = makeShale(ctxLong);
+            shalePatternCross = makeShale(ctxCross);
+        }
+
+        function resizeCanvases() {
+            [cLong, cCross].forEach(can => {
+                if (!can || !can.parentElement) return;
+                const rect = can.parentElement.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                can.width = rect.width * dpr;
+                can.height = rect.height * dpr;
+                can.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+            });
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // ============================================================================
+        // CÁLCULO FÍSICO DE PANDEO DE EULER Y BALÍSTICA DE LANZA DE 30 CM
+        // ============================================================================
+
+        function computeBallistics() {
+            // Lanza rígida de 30 cm (0.30 m), diámetro 22 mm, acero AISI 4340 (E = 205 GPa)
+            const L = 0.30;
+            const d = 0.022;
+            const E = 205e9;
+            const K = 0.7;
+            const I = (Math.PI * Math.pow(d, 4)) / 64.0;
+            const pCritKn = ((Math.PI * Math.PI * E * I) / Math.pow(K * L, 2)) / 1000.0; // ~684.5 kN
+
+            const pressPa = state.n2PressurePsi * 6894.76;
+            const pistonAreaM2 = Math.PI * Math.pow(0.034 / 2.0, 2); // Pistón 34 mm por lanza
+            const mu = 0.12;
+            const theta = (state.pocketAngleDeg * Math.PI) / 180.0;
+            const rampEff = Math.max(0.65, Math.cos(theta) - mu * Math.sin(theta));
+
+            const impulseN = pressPa * pistonAreaM2 * rampEff;
+            const impulseKn = impulseN / 1000.0;
+
+            const massKg = 0.89;
+            const kineticJ = 0.62 * impulseN * L;
+            const velocityMs = Math.sqrt((2.0 * kineticJ) / massKg);
+
+            const rockPa = state.rockUcsPsi * 6894.76;
+            const tipAreaM2 = Math.PI * Math.pow(0.014 / 2.0, 2);
+            const resistForceN = rockPa * tipAreaM2 * 0.42;
+
+            const totalPenM = Math.min(L, (kineticJ / Math.max(1.0, resistForceN)) * 2.35);
+            const totalPenCm = totalPenM * 100.0;
+            const rockPenCm = Math.max(0.0, totalPenCm - 5.0); // 5 cm atraviesan casing + cemento
+            const cavityDiamCm = 17.8 + 2.0 * totalPenCm;
+
+            return {
+                pCritKn,
+                impulseKn,
+                velocityMs,
+                totalPenCm,
+                rockPenCm,
+                cavityDiamCm,
+                deployRatio: Math.min(1.0, totalPenM / L)
+            };
+        }
+
+        // ============================================================================
+        // CONTROLES DE PESTAÑAS Y SECUENCIA DE DISPAROS N2
+        // ============================================================================
+
+        function switchTab(tab) {
+            const vScada = document.getElementById('view-scada');
+            const vPy = document.getElementById('view-python');
+            const bSim = document.getElementById('tab-sim');
+            const bPy = document.getElementById('tab-py');
+
+            if (tab === 'sim') {
+                vScada.classList.remove('hidden');
+                vPy.classList.add('hidden');
+                bSim.className = "px-3 py-1 rounded text-xs font-bold transition bg-sky-500 text-slate-950 shadow";
+                bPy.className = "px-3 py-1 rounded text-xs font-bold transition text-slate-300 hover:text-white";
+                resizeCanvases();
+            } else {
+                vScada.classList.add('hidden');
+                vPy.classList.remove('hidden');
+                bPy.className = "px-3 py-1 rounded text-xs font-bold transition bg-amber-500 text-slate-950 shadow";
+                bSim.className = "px-3 py-1 rounded text-xs font-bold transition text-slate-300 hover:text-white";
+            }
+        }
+
+        function startFullAutoSequence() {
+            resetSimulation();
+            state.autoSequence = true;
+            dispatchToStage(1);
+        }
+
+        function triggerSingleStage(stageNum) {
+            state.autoSequence = false;
+            dispatchToStage(stageNum);
+        }
+
+        function dispatchToStage(stageNum) {
+            const st = state.stages[stageNum - 1];
+            state.currentStageIdx = stageNum;
+            state.inspectedStageIdx = stageNum;
+            state.targetBoltX = st.posM;
+            state.mode = 'moving_to_stage';
+            state.chamberPsi = 0;
+            state.currentVelocityMs = 0;
+            state.currentImpactKn = 0;
+        }
+
+        function retractToProduction() {
+            state.autoSequence = false;
+            state.targetBoltX = 0.0;
+            state.mode = 'retracting_prod';
+            state.chamberPsi = 0;
+            state.currentVelocityMs = 0;
+        }
+
+        function resetSimulation() {
+            state.boltX = 0.0;
+            state.targetBoltX = 0.0;
+            state.mode = 'idle';
+            state.autoSequence = false;
+            state.currentStageIdx = 0;
+            state.inspectedStageIdx = 1;
+            state.pulseTimer = 0.0;
+            state.chamberPsi = 0;
+            state.currentVelocityMs = 0;
+            state.currentImpactKn = 0;
+            state.n2Particles = [];
+            state.hcParticles = [];
+            state.stages.forEach(s => {
+                s.deploy = 0.0;
+                s.locked = false;
+                s.fractureProgress = 0.0;
+                s.cavityDiamCm = 17.8;
+                s.rockPenCm = 0.0;
+                s.totalPenCm = 0.0;
+            });
+        }
+
+        function copyPythonSource() {
+            const code = document.getElementById('python-source-code').innerText;
+            const el = document.createElement('textarea');
+            el.value = code;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+
+            const t = document.getElementById('toast');
+            t.classList.remove('opacity-0');
+            setTimeout(() => t.classList.add('opacity-0'), 2400);
+        }
+
+        // Sliders
+        document.getElementById('slider-n2').addEventListener('input', (e) => {
+            state.n2PressurePsi = parseFloat(e.target.value);
+            document.getElementById('val-n2').textContent = `${state.n2PressurePsi.toLocaleString('en-US')} psi`;
+        });
+        document.getElementById('slider-ucs').addEventListener('input', (e) => {
+            state.rockUcsPsi = parseFloat(e.target.value);
+            document.getElementById('val-ucs').textContent = `${state.rockUcsPsi.toLocaleString('en-US')} psi`;
+        });
+        document.getElementById('slider-pocket').addEventListener('input', (e) => {
+            state.pocketAngleDeg = parseFloat(e.target.value);
+            document.getElementById('val-pocket').textContent = `${state.pocketAngleDeg}°`;
+        });
+
+        // ============================================================================
+        // MOTOR DE SIMULACIÓN EN TIEMPO REAL
+        // ============================================================================
+
+        function updateSimulation(dt) {
+            const ballistics = computeBallistics();
+
+            // 1. Máquina de estados del perno bicono y pulsos de nitrógeno N2
+            if (state.mode === 'moving_to_stage') {
+                const diff = state.targetBoltX - state.boltX;
+                const speed = 3.2; // m/s
+                if (Math.abs(diff) <= speed * dt) {
+                    state.boltX = state.targetBoltX;
+                    state.mode = 'pressurizing_n2';
+                    state.pulseTimer = 0.0;
+                    playSoundPulse(620, 0.12, 'sine');
+                } else {
+                    state.boltX += Math.sign(diff) * speed * dt;
+                }
+            } else if (state.mode === 'pressurizing_n2') {
+                // Los sellos dinámicos del perno bicono aíslan la cámara y entra N2 a alta presión
+                state.pulseTimer += dt;
+                const ratio = Math.min(1.0, state.pulseTimer / 0.55);
+                state.chamberPsi = state.n2PressurePsi * ratio;
+                spawnN2Particles();
+
+                if (ratio >= 1.0) {
+                    state.mode = 'firing_lances';
+                    state.pulseTimer = 0.0;
+                    playSoundPulse(190, 0.22, 'sawtooth'); // Sonido neumático de disparo N2
+                }
+            } else if (state.mode === 'firing_lances') {
+                // Expansión explosiva controlada de N2 empujando las 4 lanzas de 30 cm en cruz
+                state.pulseTimer += dt;
+                const st = state.stages[state.currentStageIdx - 1];
+                const targetDeploy = ballistics.deployRatio;
+
+                st.deploy = Math.min(targetDeploy, st.deploy + dt * 2.8);
+                st.totalPenCm = st.deploy * 30.0;
+                st.rockPenCm = Math.max(0.0, st.totalPenCm - 5.0);
+                st.cavityDiamCm = 17.8 + 2.0 * st.totalPenCm;
+
+                state.currentVelocityMs = ballistics.velocityMs * (1.0 - (st.deploy / Math.max(0.1, targetDeploy)) * 0.65);
+                state.currentImpactKn = ballistics.impulseKn;
+                spawnN2Particles();
+
+                if (st.deploy >= targetDeploy) {
+                    // Encastre del trinquete mecánico si supera 18 cm de carrera
+                    if (st.totalPenCm >= 18.0) {
+                        st.locked = true;
+                        playSoundPulse(980, 0.09, 'triangle');
+                    }
+                    state.chamberPsi = Math.max(0, state.chamberPsi - state.n2PressurePsi * dt * 2.5);
+
+                    if (state.pulseTimer >= 0.65) {
+                        state.chamberPsi = 0;
+                        state.currentVelocityMs = 0;
+                        state.currentImpactKn = 0;
+
+                        if (state.autoSequence) {
+                            if (state.currentStageIdx < 3) {
+                                dispatchToStage(state.currentStageIdx + 1);
+                            } else {
+                                // Tras disparar Etapa 3, retira el perno bicono para producción plena
+                                state.targetBoltX = 0.0;
+                                state.mode = 'retracting_prod';
+                            }
+                        } else {
+                            state.mode = 'idle';
+                        }
+                    }
+                }
+            } else if (state.mode === 'retracting_prod') {
+                const speed = 3.6;
+                if (state.boltX <= speed * dt) {
+                    state.boltX = 0.0;
+                    state.mode = 'producing';
+                    playSoundPulse(840, 0.14, 'sine');
+                } else {
+                    state.boltX -= speed * dt;
+                }
+            }
+
+            // 2. Crecimiento de grietas de fractura en etapas trabadas
+            let lockedStages = 0;
+            let totalFlowBpd = 0;
+            state.stages.forEach(st => {
+                if (st.locked) {
+                    lockedStages++;
+                    st.fractureProgress = Math.min(1.0, st.fractureProgress + dt * 1.4);
+                    const boreFactor = (state.boltX < 0.5) ? 1.0 : 0.62;
+                    totalFlowBpd += (st.cavityDiamCm / 77.8) * 460.0 * boreFactor;
+                }
+            });
+
+            // 3. Actualizar partículas N2 y partículas de hidrocarburos
+            updateParticles(dt, totalFlowBpd);
+
+            // 4. Actualizar paneles SCADA y telemetría
+            updateUI(ballistics, lockedStages, totalFlowBpd);
+        }
+
+        function spawnN2Particles() {
+            for (let i = 0; i < 4; i++) {
+                state.n2Particles.push({
+                    x: Math.random() * state.boltX,
+                    yOffset: (Math.random() - 0.5) * 6,
+                    inChamber: Math.random() > 0.35,
+                    life: 1.0
+                });
+            }
+        }
+
+        function updateParticles(dt, totalFlowBpd) {
+            // Partículas de gas N2
+            for (let i = state.n2Particles.length - 1; i >= 0; i--) {
+                const p = state.n2Particles[i];
+                p.life -= dt * 2.6;
+                if (!p.inChamber) {
+                    p.x += 6.5 * dt;
+                    if (p.x > state.boltX) p.inChamber = true;
+                }
+                if (p.life <= 0) state.n2Particles.splice(i, 1);
+            }
+
+            // Partículas de petróleo/gas desde las 3 etapas hacia 0.0 m
+            if (totalFlowBpd > 20 && Math.random() < 0.75) {
+                const lockedList = state.stages.filter(s => s.locked);
+                if (lockedList.length > 0) {
+                    const pick = lockedList[Math.floor(Math.random() * lockedList.length)];
+                    state.hcParticles.push({
+                        xM: pick.posM,
+                        yOff: (Math.random() - 0.5) * 14,
+                        speedM: 2.6 + Math.random() * 1.4
+                    });
+                }
+            }
+            for (let i = state.hcParticles.length - 1; i >= 0; i--) {
+                const hp = state.hcParticles[i];
+                hp.xM -= hp.speedM * dt;
+                if (hp.xM <= 0.1) state.hcParticles.splice(i, 1);
+            }
+        }
+
+        function updateUI(ballistics, lockedStages, totalFlowBpd) {
+            const inspectedSt = state.stages[state.inspectedStageIdx - 1];
+
+            // Badges de barra superior
+            const statusText = document.getElementById('system-status-text');
+            const ledSys = document.getElementById('led-system');
+            const n2StateBadge = document.getElementById('badge-n2-state');
+
+            if (state.mode === 'moving_to_stage') {
+                statusText.textContent = `AVANZANDO PERNO BICONO HACIA ETAPA #${state.currentStageIdx} (${state.targetBoltX.toFixed(1)} m)...`;
+                ledSys.className = "w-3.5 h-3.5 rounded-full bg-amber-500 led-amber shrink-0";
+                n2StateBadge.textContent = "POSICIONANDO SELLOS";
+                n2StateBadge.className = "text-amber-600 font-bold";
+            } else if (state.mode === 'pressurizing_n2') {
+                statusText.textContent = `SELLOS AISLADOS EN ETAPA #${state.currentStageIdx} — INYECTANDO GAS NITRÓGENO (N2) A ALTA PRESIÓN...`;
+                ledSys.className = "w-3.5 h-3.5 rounded-full bg-cyan-500 led-cyan shrink-0";
+                n2StateBadge.textContent = `PRESURIZANDO ${Math.round(state.chamberPsi)} PSI`;
+                n2StateBadge.className = "text-sky-600 font-bold";
+            } else if (state.mode === 'firing_lances') {
+                statusText.textContent = `PULSO N2 #${state.currentStageIdx} ACTIVO — DESPLEGANDO 4 LANZAS DE 30 CM EN CRUZ (Ø ~80 CM)`;
+                ledSys.className = "w-3.5 h-3.5 rounded-full bg-red-500 led-red shrink-0";
+                n2StateBadge.textContent = "EXPANSIÓN PULSO N2";
+                n2StateBadge.className = "text-red-600 font-bold";
+            } else if (state.mode === 'retracting_prod') {
+                statusText.textContent = "RETIRANDO PERNO BICONO PARA LIBERAR DIÁMETRO INTERNO Y PRODUCCIÓN...";
+                ledSys.className = "w-3.5 h-3.5 rounded-full bg-amber-500 led-amber shrink-0";
+                n2StateBadge.textContent = "DESPRESURIZADO";
+                n2StateBadge.className = "text-slate-700 font-bold";
+            } else if (state.mode === 'producing' || (lockedStages > 0 && state.boltX < 0.3)) {
+                statusText.textContent = `PRODUCCIÓN PLENA ACTIVA — ${lockedStages} PSEUDOCAVIDADES RADIALES DRENANDO VACA MUERTA`;
+                ledSys.className = "w-3.5 h-3.5 rounded-full bg-emerald-500 led-green shrink-0";
+                n2StateBadge.textContent = "FLUJO HIDROCARBUROS";
+                n2StateBadge.className = "text-emerald-600 font-bold";
+            } else {
+                statusText.textContent = "LISTO EN BOCA DE LINER — SELECCIONE SECUENCIA AUTOMÁTICA O PULSO N2 INDIVIDUAL";
+                ledSys.className = "w-3.5 h-3.5 rounded-full bg-emerald-500 led-green shrink-0";
+                n2StateBadge.textContent = "EN ESPERA";
+                n2StateBadge.className = "text-slate-800 font-bold";
+            }
+
+            // Pills de etapas
+            [1, 2, 3].forEach(idx => {
+                const pill = document.getElementById(`step-badge-${idx}`);
+                const st = state.stages[idx - 1];
+                if (st.locked) {
+                    pill.className = "px-2.5 py-1 rounded border border-emerald-500 bg-emerald-100 text-emerald-900 font-bold";
+                } else if (state.currentStageIdx === idx && state.mode !== 'idle') {
+                    pill.className = "px-2.5 py-1 rounded border border-sky-500 bg-sky-100 text-sky-900 font-bold animate-pulse";
+                } else {
+                    pill.className = "px-2.5 py-1 rounded border border-slate-300 bg-slate-100 text-slate-500 font-bold";
+                }
+            });
+
+            const prodPill = document.getElementById('step-badge-prod');
+            if (lockedStages > 0 && state.boltX < 0.3) {
+                prodPill.className = "px-2.5 py-1 rounded border border-emerald-500 bg-emerald-600 text-white font-bold";
+            } else {
+                prodPill.className = "px-2.5 py-1 rounded border border-slate-300 bg-slate-100 text-slate-500 font-bold";
+            }
+
+            // Telemetría y Panel Estructural Euler
+            document.getElementById('badge-bolt-x').textContent = `${state.boltX.toFixed(1)} m`;
+            document.getElementById('tel-stage-tag').textContent = `ETAPA #${inspectedSt.id} (${inspectedSt.posM.toFixed(1)} m)`;
+            document.getElementById('tel-n2-psi').textContent = Math.round(state.chamberPsi).toLocaleString('en-US');
+            document.getElementById('tel-velocity').textContent = state.currentVelocityMs.toFixed(1);
+            document.getElementById('tel-euler-ratio').textContent = `${ballistics.pCritKn.toFixed(1)} / ${ballistics.impulseKn.toFixed(1)} kN`;
+            document.getElementById('tel-penetration').textContent = inspectedSt.rockPenCm.toFixed(1);
+            document.getElementById('tel-cavity-diam').textContent = inspectedSt.cavityDiamCm.toFixed(1);
+            document.getElementById('tel-flow').textContent = Math.round(totalFlowBpd).toLocaleString('es-AR');
+
+            document.getElementById('euler-crit-val').textContent = `${ballistics.pCritKn.toFixed(1)} kN`;
+            document.getElementById('euler-imp-val').textContent = `${ballistics.impulseKn.toFixed(1)} kN`;
+            const pct = Math.min(100, (ballistics.impulseKn / ballistics.pCritKn) * 100);
+            document.getElementById('euler-imp-bar').style.width = `${Math.max(5, pct)}%`;
+
+            document.getElementById('layer-rock-cm').textContent = `${inspectedSt.rockPenCm.toFixed(1)} cm`;
+            document.getElementById('layer-lock-count').textContent = `${lockedStages} / 3 Etapas`;
+
+            document.getElementById('cross-stage-label').textContent = `Etapa #${inspectedSt.id} (${inspectedSt.posM.toFixed(1)} m)`;
+            document.getElementById('cross-diam-badge').textContent = inspectedSt.locked
+                ? `Ø ${inspectedSt.cavityDiamCm.toFixed(1)} cm (TRABADA)`
+                : `Ø ${inspectedSt.cavityDiamCm.toFixed(1)} cm`;
+
+            // Sincronizar salida Python
+            const pyOut = document.getElementById('python-live-stdout');
+            if (pyOut) {
+                pyOut.textContent =
+`sistema.ejecutar_pulso_etapa(etapa=${inspectedSt.id}, presion_n2_psi=${state.n2PressurePsi.toFixed(1)}, ucs_roca_psi=${state.rockUcsPsi.toFixed(1)})
+>>> {
+    "etapa_inspeccionada": ${inspectedSt.id},
+    "posicion_perno_bicono_m": ${state.boltX.toFixed(2)},
+    "presion_camara_n2_psi": ${Math.round(state.chamberPsi)},
+    "carga_critica_euler_kn": ${ballistics.pCritKn.toFixed(2)},
+    "fuerza_impulso_kn": ${ballistics.impulseKn.toFixed(2)},
+    "penetracion_roca_cm": ${inspectedSt.rockPenCm.toFixed(1)},
+    "diametro_pseudocavidad_cm": ${inspectedSt.cavityDiamCm.toFixed(1)},
+    "etapas_trabadas": ${lockedStages},
+    "caudal_estimado_bpd": ${totalFlowBpd.toFixed(1)}
+}`;
+            }
+        }
+
+        // ============================================================================
+        // RENDER 1: VISTA LONGITUDINAL DE LAS 3 ETAPAS, PERNO BICONO Y PULSOS N2
+        // ============================================================================
+
+        function drawLongitudinal() {
+            const w = cLong.width / (window.devicePixelRatio || 1);
+            const h = cLong.height / (window.devicePixelRatio || 1);
+            ctxLong.clearRect(0, 0, w, h);
+
+            // 1. Formación Vaca Muerta
+            ctxLong.fillStyle = shalePatternLong || '#1c1917';
+            ctxLong.fillRect(0, 0, w, h);
+
+            const padL = 42;
+            const padR = 30;
+            const trackW = w - padL - padR;
+            const cy = h * 0.52;
+            const cementH = Math.min(34, h * 0.14);
+            const outerPipeH = cementH * 0.72;
+            const innerPipeH = outerPipeH * 0.68;
+
+            const maxM = 10.5;
+            const mToX = (m) => padL + (m / maxM) * trackW;
+
+            // Grilla métrica
+            ctxLong.font = '600 10px "JetBrains Mono", monospace';
+            ctxLong.textAlign = 'center';
+            for (let m = 0; m <= 10; m += 1) {
+                const gx = mToX(m);
+                ctxLong.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+                ctxLong.beginPath();
+                ctxLong.moveTo(gx, 18);
+                ctxLong.lineTo(gx, h - 18);
+                ctxLong.stroke();
+                ctxLong.fillStyle = '#94a3b8';
+                ctxLong.fillText(`${m}.0m`, gx, 13);
+            }
+
+            // 2. Anillo de Cemento alrededor del Liner
+            ctxLong.fillStyle = '#57534e';
+            ctxLong.fillRect(padL, cy - cementH, trackW, cementH * 2);
+
+            // 3. Grietas de fractura en lutita por etapa
+            state.stages.forEach(st => {
+                if (st.fractureProgress > 0.02) {
+                    const sx = mToX(st.posM);
+                    const reach = 32 + st.fractureProgress * (h * 0.25);
+                    [-1, 1].forEach(dir => {
+                        const startY = cy + dir * cementH;
+                        ctxLong.strokeStyle = '#ef4444';
+                        ctxLong.lineWidth = 2.0;
+                        ctxLong.beginPath();
+                        ctxLong.moveTo(sx, startY);
+                        ctxLong.lineTo(sx + 8, startY + dir * reach * 0.45);
+                        ctxLong.lineTo(sx - 6, startY + dir * reach * 0.8);
+                        ctxLong.lineTo(sx + 5, startY + dir * reach);
+                        ctxLong.stroke();
+                    });
+                }
+            });
+
+            // 4. Cuerpo del Liner (Acero + Interior hueco)
+            ctxLong.fillStyle = '#0f172a';
+            ctxLong.fillRect(padL, cy - innerPipeH, trackW, innerPipeH * 2);
+
+            ctxLong.fillStyle = '#64748b';
+            ctxLong.fillRect(padL, cy - outerPipeH, trackW, outerPipeH - innerPipeH);
+            ctxLong.fillRect(padL, cy + innerPipeH, trackW, outerPipeH - innerPipeH);
+
+            // 5. Cámara de Gas Nitrógeno (N2) presurizada cuando el perno está en una etapa
+            if (state.chamberPsi > 50 && state.currentStageIdx > 0) {
+                const st = state.stages[state.currentStageIdx - 1];
+                const cxStage = mToX(st.posM);
+                const alpha = Math.min(0.65, (state.chamberPsi / 12000) * 0.65);
+                ctxLong.fillStyle = `rgba(14, 165, 233, ${alpha})`;
+                ctxLong.fillRect(cxStage - 24, cy - innerPipeH, 48, innerPipeH * 2);
+            }
+
+            // 6. Dibujar las 3 Estaciones con Bolsillos Inclinados y Lanzas de 30 cm
+            const pocketRad = (state.pocketAngleDeg * Math.PI) / 180.0;
+            state.stages.forEach(st => {
+                const sx = mToX(st.posM);
+
+                // Etiqueta de estación arriba
+                ctxLong.fillStyle = st.locked ? '#34d399' : '#38bdf8';
+                ctxLong.font = '700 10px "JetBrains Mono", monospace';
+                ctxLong.textAlign = 'center';
+                ctxLong.fillText(`ETAPA #${st.id}`, sx, cy - cementH - 8);
+
+                // Bolsillos inclinados y lanzas superior/inferior (representando plano vertical de la cruz)
+                [-1, 1].forEach(dir => {
+                    const wallY = cy + dir * outerPipeH;
+                    const pocketLenPx = 28;
+                    const backX = sx - Math.cos(pocketRad) * pocketLenPx;
+                    const backY = cy + dir * (innerPipeH + 2);
+
+                    // Bolsillo inclinado fresado en pared
+                    ctxLong.strokeStyle = '#334155';
+                    ctxLong.lineWidth = 5;
+                    ctxLong.beginPath();
+                    ctxLong.moveTo(backX, backY);
+                    ctxLong.lineTo(sx, wallY);
+                    ctxLong.stroke();
+
+                    // Lanza rígida de 30 cm desplegándose radialmente tras pasar por rampa deflectora
+                    const maxReachPx = 46; // Representa 30 cm atravesando cemento + roca
+                    const extPx = st.deploy * maxReachPx;
+
+                    ctxLong.save();
+                    ctxLong.strokeStyle = st.locked ? '#10b981' : (st.deploy > 0.05 ? '#f59e0b' : '#cbd5e1');
+                    ctxLong.lineWidth = 4;
+                    ctxLong.beginPath();
+                    if (extPx < 2) {
+                        // Alojada al ras dentro del bolsillo inclinado
+                        ctxLong.moveTo(backX, backY);
+                        ctxLong.lineTo(sx, wallY);
+                    } else {
+                        // Desplegada radialmente hacia la formación
+                        ctxLong.moveTo(sx, cy + dir * innerPipeH);
+                        ctxLong.lineTo(sx, wallY + dir * extPx);
+                    }
+                    ctxLong.stroke();
+
+                    // Ojiva de carburo de tungsteno en la punta
+                    if (extPx >= 2) {
+                        const tipY = wallY + dir * (extPx + 7);
+                        ctxLong.fillStyle = st.locked ? '#10b981' : '#f59e0b';
+                        ctxLong.beginPath();
+                        ctxLong.moveTo(sx - 4, wallY + dir * extPx);
+                        ctxLong.lineTo(sx, tipY);
+                        ctxLong.lineTo(sx + 4, wallY + dir * extPx);
+                        ctxLong.closePath();
+                        ctxLong.fill();
+                    }
+                    ctxLong.restore();
+                });
+            });
+
+            // 7. Partículas de Gas N2 entrando por el núcleo del perno
+            state.n2Particles.forEach(p => {
+                const px = mToX(p.x);
+                ctxLong.fillStyle = `rgba(56, 189, 248, ${p.life})`;
+                ctxLong.beginPath();
+                ctxLong.arc(px, cy + p.yOffset, 2.3, 0, Math.PI * 2);
+                ctxLong.fill();
+            });
+
+            // 8. Partículas de Producción de Hidrocarburos hacia 0.0 m
+            state.hcParticles.forEach(hp => {
+                const px = mToX(hp.xM);
+                ctxLong.fillStyle = '#34d399';
+                ctxLong.beginPath();
+                ctxLong.arc(px, cy + hp.yOff, 2.3, 0, Math.PI * 2);
+                ctxLong.fill();
+            });
+
+            // 9. Perno Valvular Bicono con Sellos Dinámicos (Cono Delantero + Meseta + Contracono Trasero)
+            const bx = mToX(state.boltX);
+            const shaftH = innerPipeH * 0.42;
+            const maxH = innerPipeH * 0.94;
+            const halfPlat = 14;
+            const coneLen = 14;
+
+            // Vástago hueco de inyección N2 desde boca 0.0 m hasta cola del perno
+            if (bx - halfPlat - coneLen > padL - 10) {
+                ctxLong.fillStyle = '#94a3b8';
+                ctxLong.fillRect(padL - 10, cy - shaftH, (bx - halfPlat - coneLen) - (padL - 10), shaftH * 2);
+                // Canal interno azul por donde viaja el gas N2
+                ctxLong.fillStyle = state.chamberPsi > 50 ? '#0ea5e9' : '#1e293b';
+                ctxLong.fillRect(padL - 10, cy - shaftH * 0.35, (bx - halfPlat - coneLen) - (padL - 10), shaftH * 0.7);
+            }
+
+            // Contracono Trasero (Cian)
+            ctxLong.fillStyle = '#06b6d4';
+            ctxLong.beginPath();
+            ctxLong.moveTo(bx - halfPlat - coneLen, cy - shaftH);
+            ctxLong.lineTo(bx - halfPlat, cy - maxH);
+            ctxLong.lineTo(bx - halfPlat, cy + maxH);
+            ctxLong.lineTo(bx - halfPlat - coneLen, cy + shaftH);
+            ctxLong.closePath();
+            ctxLong.fill();
+
+            // Meseta Cilíndrica Central (Ámbar) con Puerto de Descarga N2
+            ctxLong.fillStyle = '#f59e0b';
+            ctxLong.fillRect(bx - halfPlat, cy - maxH, halfPlat * 2, maxH * 2);
+
+            // Cono Delantero (Ámbar oscuro)
+            ctxLong.fillStyle = '#d97706';
+            ctxLong.beginPath();
+            ctxLong.moveTo(bx + halfPlat, cy - maxH);
+            ctxLong.lineTo(bx + halfPlat + coneLen, cy - shaftH);
+            ctxLong.lineTo(bx + halfPlat + coneLen, cy + shaftH);
+            ctxLong.lineTo(bx + halfPlat, cy + maxH);
+            ctxLong.closePath();
+            ctxLong.fill();
+
+            // Sellos dinámicos Chevron adelante y atrás de la meseta
+            ctxLong.fillStyle = '#0f172a';
+            ctxLong.fillRect(bx - halfPlat + 1, cy - maxH - 1, 4, maxH * 2 + 2);
+            ctxLong.fillRect(bx + halfPlat - 5, cy - maxH - 1, 4, maxH * 2 + 2);
+        }
+
+        // ============================================================================
+        // RENDER 2: ZOOM CORTE TRANSVERSAL EN CRUZ (0°, 90°, 180°, 270°)
+        // ============================================================================
+
+        function drawCrossRadial() {
+            const w = cCross.width / (window.devicePixelRatio || 1);
+            const h = cCross.height / (window.devicePixelRatio || 1);
+            ctxCross.clearRect(0, 0, w, h);
+
+            const st = state.stages[state.inspectedStageIdx - 1];
+
+            // Fondo Lutita Vaca Muerta
+            ctxCross.fillStyle = shalePatternCross || '#1c1917';
+            ctxCross.fillRect(0, 0, w, h);
+
+            const cx = w * 0.5;
+            const cy = h * 0.5;
+            const maxRadius = Math.min(w, h) * 0.43;
+
+            const rInnerPipe = maxRadius * 0.22;
+            const rOuterPipe = maxRadius * 0.30;
+            const rCement    = maxRadius * 0.40;
+            const rMaxLance  = maxRadius * 0.94; // Representa alcance total 30 cm (Ø ~80 cm)
+
+            // 1. Halo de Pseudocavidad Drenante (Ø ~80 cm)
+            if (st.deploy > 0.05) {
+                const currentOuterR = rOuterPipe + st.deploy * (rMaxLance - rOuterPipe);
+                const grad = ctxCross.createRadialGradient(cx, cy, rCement, cx, cy, currentOuterR + 10);
+                grad.addColorStop(0, 'rgba(16, 185, 129, 0.24)');
+                grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+                ctxCross.fillStyle = grad;
+                ctxCross.beginPath();
+                ctxCross.arc(cx, cy, currentOuterR + 10, 0, Math.PI * 2);
+                ctxCross.fill();
+
+                // Círculo punteado de diámetro efectivo
+                ctxCross.save();
+                ctxCross.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+                ctxCross.setLineDash([4, 4]);
+                ctxCross.lineWidth = 1.2;
+                ctxCross.beginPath();
+                ctxCross.arc(cx, cy, currentOuterR, 0, Math.PI * 2);
+                ctxCross.stroke();
+                ctxCross.restore();
+            }
+
+            // 2. Anillo de Cemento
+            ctxCross.fillStyle = '#57534e';
+            ctxCross.beginPath();
+            ctxCross.arc(cx, cy, rCement, 0, Math.PI * 2);
+            ctxCross.fill();
+
+            // 3. Pared exterior del Liner (Acero)
+            ctxCross.fillStyle = '#64748b';
+            ctxCross.beginPath();
+            ctxCross.arc(cx, cy, rOuterPipe, 0, Math.PI * 2);
+            ctxCross.fill();
+
+            // 4. Interior del Liner
+            ctxCross.fillStyle = '#0f172a';
+            ctxCross.beginPath();
+            ctxCross.arc(cx, cy, rInnerPipe, 0, Math.PI * 2);
+            ctxCross.fill();
+
+            // 5. Cámara anular de gas N2 presurizada alrededor del perno
+            const isActiveStage = (state.currentStageIdx === st.id && state.chamberPsi > 50);
+            if (isActiveStage) {
+                ctxCross.fillStyle = 'rgba(14, 165, 233, 0.55)';
+                ctxCross.beginPath();
+                ctxCross.arc(cx, cy, rInnerPipe * 0.96, 0, Math.PI * 2);
+                ctxCross.fill();
+            }
+
+            // 6. Núcleo del Perno Bicono si está posicionado en esta etapa
+            const boltAtThisStage = Math.abs(state.boltX - st.posM) < 0.45;
+            if (boltAtThisStage) {
+                ctxCross.fillStyle = '#f59e0b';
+                ctxCross.beginPath();
+                ctxCross.arc(cx, cy, rInnerPipe * 0.65, 0, Math.PI * 2);
+                ctxCross.fill();
+
+                // Conducto central de N2
+                ctxCross.fillStyle = isActiveStage ? '#38bdf8' : '#1e293b';
+                ctxCross.beginPath();
+                ctxCross.arc(cx, cy, rInnerPipe * 0.28, 0, Math.PI * 2);
+                ctxCross.fill();
+            }
+
+            // 7. Las 4 Lanzas Rígidas de 30 cm en Cruz (0°, 90°, 180°, 270°) + Grietas + Trinquetes
+            const anglesDeg = [0, 90, 180, 270];
+            anglesDeg.forEach(deg => {
+                const rad = (deg * Math.PI) / 180.0;
+                ctxCross.save();
+                ctxCross.translate(cx, cy);
+                ctxCross.rotate(rad);
+
+                // Grieta radial en la lutita
+                if (st.fractureProgress > 0.05) {
+                    const tipR = rOuterPipe + st.deploy * (rMaxLance - rOuterPipe);
+                    const crackEnd = tipR + st.fractureProgress * 18;
+                    ctxCross.strokeStyle = '#ef4444';
+                    ctxCross.lineWidth = 2.0;
+                    ctxCross.beginPath();
+                    ctxCross.moveTo(tipR, 0);
+                    ctxCross.lineTo(tipR + (crackEnd - tipR) * 0.5, -4);
+                    ctxCross.lineTo(crackEnd, 2);
+                    ctxCross.stroke();
+                }
+
+                // Cuerpo de la lanza de 30 cm
+                const startR = rInnerPipe * 0.85;
+                const endR = rOuterPipe + st.deploy * (rMaxLance - rOuterPipe);
+
+                ctxCross.fillStyle = st.locked ? '#10b981' : (st.deploy > 0.05 ? '#f59e0b' : '#cbd5e1');
+                ctxCross.fillRect(startR, -3.5, Math.max(6, endR - startR), 7);
+
+                // Punta ojival de carburo de tungsteno
+                ctxCross.fillStyle = '#ffffff';
+                ctxCross.beginPath();
+                ctxCross.moveTo(endR, -4.5);
+                ctxCross.lineTo(endR + 9, 0);
+                ctxCross.lineTo(endR, 4.5);
+                ctxCross.closePath();
+                ctxCross.fill();
+
+                // Trinquete mecánico de bloqueo en el collarín del liner
+                ctxCross.fillStyle = st.locked ? '#34d399' : '#94a3b8';
+                ctxCross.fillRect(rOuterPipe - 5, -6.5, 4, 2.5);
+                ctxCross.fillRect(rOuterPipe - 5, 4.0, 4, 2.5);
+
+                ctxCross.restore();
+            });
+
+            // Etiquetas cardinales 0°, 90°, 180°, 270°
+            ctxCross.fillStyle = '#94a3b8';
+            ctxCross.font = '700 10px "JetBrains Mono", monospace';
+            ctxCross.textAlign = 'center';
+            ctxCross.fillText('270°', cx, 14);
+            ctxCross.fillText('90°', cx, h - 6);
+            ctxCross.textAlign = 'left';
+            ctxCross.fillText('180°', 8, cy + 3);
+            ctxCross.textAlign = 'right';
+            ctxCross.fillText('0°', w - 8, cy + 3);
+        }
+
+        // ============================================================================
+        // BUCLE DE ANIMACIÓN
+        // ============================================================================
+
+        let lastTime = performance.now();
+        function loop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            updateSimulation(dt);
+            drawLongitudinal();
+            drawCrossRadial();
+
+            requestAnimationFrame(loop);
+        }
+
+        window.onload = function() {
+            resizeCanvases();
+            initTextures();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
